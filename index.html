@@ -3828,6 +3828,8 @@ button,select,input{touch-action:manipulation}
   .pad-status{max-width:100%;white-space:normal}
 }
 </style>
+
+
 </head>
 <body>
   <div id="passwordGate" aria-modal="true" role="dialog">
@@ -3953,6 +3955,16 @@ button,select,input{touch-action:manipulation}
           <div class="f-body">
             <span>Ruas Jalan</span>
             <select id="selRuas"><option value="">Semua Ruas</option></select>
+          </div>
+        </div>
+
+        <div class="f-card" id="filterUptdBoundaryDashboardCard">
+          <div class="f-icon-box" style="background:#fff7ed;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M6 3v6M18 3v6M5 12h14l-2 9H7z"/><path d="M9 16h6"/></svg>
+          </div>
+          <div class="f-body">
+            <span>Jalan Perbatasan / Wilayah UPTD Sapras</span>
+            <select id="selUptdBoundaryDashboard"><option value="">Semua Wilayah</option></select>
           </div>
         </div>
 
@@ -5822,6 +5834,57 @@ function buildDashboardSearchIndex(){
   });
 }
 
+
+// Data ruas jalan perbatasan berdasarkan wilayah UPTD Sapras (21 ruas).
+const UPTD_BOUNDARY_ROADS = [
+ {uptd:"Ciwidey",name:"Jl. Kendeng - Londok",boundary:"Kabupaten Cianjur",desa:"Sugihmukti",kec:"Pasirjambu"},
+ {uptd:"Ciwidey",name:"Jl. Sukahaji - Cibeber",boundary:"KBB",desa:"Lebakmuncang",kec:"Ciwidey"},
+ {uptd:"Ciwidey",name:"Jl. Ngamprah - Ciparigi - Bts. KBB",boundary:"KBB",desa:"Rawabogo",kec:"Ciwidey"},
+ {uptd:"Ciwidey",name:"Jl. Cipelah - Cisabuk",boundary:"Kabupaten Cianjur",desa:"Cipelah",kec:"Rancabali"},
+ {uptd:"Margahayu",name:"Jl. Lagadar - Selacau",boundary:"KBB",desa:"Lagadar",kec:"Margaasih"},
+ {uptd:"Ciparay",name:"Jl. Dangdang - Cihawuk - Puncakcae",boundary:"Kabupaten Garut",desa:"Cihawuk",kec:"Kertasari"},
+ {uptd:"Ciparay",name:"Jl. Santosa - Cibutarua",boundary:"Kabupaten Garut",desa:"",kec:"Kertasari"},
+ {uptd:"Pangalengan",name:"Jl. Cukul - Buni Kasih",boundary:"Kabupaten Garut",desa:"Sukaluyu",kec:"Pangalengan"},
+ {uptd:"Cileunyi",name:"Jl. Padasuka - Cimenyan - Caringin Tilu",boundary:"Kota Bandung",desa:"Cimenyan",kec:"Cimenyan"},
+ {uptd:"Majalaya",name:"Jl. Cigentur - Karangtunggal - Srirahayu",boundary:"",desa:"",kec:""},
+ {uptd:"Majalaya",name:"Jl. Loa - Patrol",boundary:"Kabupaten Garut",desa:"",kec:""},
+ {uptd:"Majalaya",name:"Jl. Ibun - Patrol - Kamojang",boundary:"",desa:"",kec:""},
+ {uptd:"Cicalengka",name:"Jl. Ciaro - Cigadog",boundary:"Kabupaten Garut",desa:"Ciaro",kec:"Nagreg"},
+ {uptd:"Cicalengka",name:"Jl. Nagreg - Pangereunan",boundary:"Kabupaten Garut",desa:"Nagreg",kec:"Nagreg"},
+ {uptd:"Cicalengka",name:"Jl. Cicalengka - Sindangwangi",boundary:"Kabupaten Sumedang",desa:"Tenjolaya",kec:"Cicalengka"},
+ {uptd:"Cicalengka",name:"Jl. Cicalengka - Sindangwangi",boundary:"Kabupaten Sumedang",desa:"Tanjungwangi",kec:"Cicalengka"},
+ {uptd:"Soreang",name:"Jl. Cinangsi - Bts. KBB",boundary:"KBB",desa:"Cilame",kec:"Kutawaringin"},
+ {uptd:"Soreang",name:"Jl. Cilame - Sodong - Rancasampih",boundary:"KBB",desa:"Cilame",kec:"Kutawaringin"},
+ {uptd:"Soreang",name:"Jl. Kutawaringin - Cibodas - Bts. KBB",boundary:"KBB",desa:"Cibodas",kec:"Kutawaringin"},
+ {uptd:"Soreang",name:"Jl. Lewimunding - Sukamulya Bts. KBB",boundary:"KBB",desa:"Sukamulya",kec:"Kutawaringin"},
+ {uptd:"Soreang",name:"Jl. Saronggi - Situwangi",boundary:"KBB",desa:"Jatisari",kec:"Kutawaringin"}
+];
+const UPTD_BOUNDARY_NAMES = ["Ciwidey","Margahayu","Ciparay","Pangalengan","Cileunyi","Majalaya","Cicalengka","Soreang"];
+function initUptdBoundaryFilter(){
+ const sel=document.getElementById("selUptdBoundaryDashboard"); if(!sel) return;
+ sel.innerHTML='<option value="">Semua Wilayah</option>'+UPTD_BOUNDARY_NAMES.map(n=>`<option value="${n}">UPTD Sapras ${n}</option>`).join("");
+}
+function uptdBoundaryMatch(r,x){
+ const cleanTokens=value=>String(value||"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim().split(/\s+/).filter(t=>t.length>=3 && !["JALAN","JLN","JL","BTS","BATAS","KAB","KABUPATEN","KBB","KOTA","KEC","KECAMATAN","DESA"].includes(t));
+ const roadText=String(r.nama||r.noDisplay||"");
+ const roadTokens=cleanTokens(roadText);
+ const targetTokens=cleanTokens(x.name);
+ const overlap=targetTokens.filter(t=>roadTokens.some(rt=>rt===t || rt.includes(t) || t.includes(rt))).length;
+ const nameMatch=targetTokens.length>0 && overlap>=Math.min(2,targetTokens.length);
+ const kecValue=String(r.kec||"");
+ const desaValue=String(r.desa||r.__searchText||"");
+ const localityMatch=(!x.kec || !kecValue || kecValue.toUpperCase().includes(x.kec.toUpperCase())) && (!x.desa || !desaValue || desaValue.toUpperCase().includes(x.desa.toUpperCase()));
+ return nameMatch && localityMatch;
+}
+function getUptdBoundaryMatchedRows(rows){
+ const selected=document.getElementById("selUptdBoundaryDashboard")?.value||"";
+ if(!selected) return rows;
+ const records=UPTD_BOUNDARY_ROADS.filter(x=>x.uptd===selected);
+ const matches=rows.filter(r=>records.some(x=>uptdBoundaryMatch(r,x)));
+ // Jangan menampilkan seluruh kabupaten jika UPTD dipilih tetapi tidak ada ruas yang cocok.
+ return matches;
+}
+
 function currentRows(){
   // Dashboard memakai filter Kecamatan/Ruas seperti biasa.
   // Jika Desa sudah dipilih dari kotak pencarian header, Dashboard
@@ -5848,7 +5911,7 @@ function currentRows(){
     state.dashboardVillageClippedFeatures = null;
   }
 
-  if(!kec && !ruas) return roads;
+  if(!kec && !ruas) return getUptdBoundaryMatchedRows(roads);
 
   const result = [];
   for(let i=0;i<roads.length;i++){
@@ -5857,7 +5920,7 @@ function currentRows(){
     if(ruas && r.no !== ruas && r.nama !== ruas) continue;
     result.push(r);
   }
-  return result;
+  return getUptdBoundaryMatchedRows(result);
 }
 
 function handleDashboardSearchInput(){
@@ -6636,8 +6699,9 @@ function renderDedicatedTable(){
     if(ruasFilter && (r.no !== ruasFilter && r.nama !== ruasFilter)) return false;
     return true;
   });
+  const filteredByUptd = getUptdBoundaryMatchedRows(filteredRoads);
 
-  filteredRoads.forEach((r, i) => {
+  filteredByUptd.forEach((r, i) => {
     const trDed = document.createElement("tr");
     const cls = r.kondisi === "Baik" ? "baik" : r.kondisi === "Sedang" ? "sedang" : r.kondisi === "Rusak Ringan" ? "rr" : r.kondisi === "Belum diketahui" ? "unknown" : "rb";
     trDed.innerHTML = `
@@ -7994,6 +8058,7 @@ $("btnReset")?.addEventListener("click", () => {
   if($("selKec")) $("selKec").value = "";
   populateRuas();
   if($("selRuas")) $("selRuas").value = "";
+  if($("selUptdBoundaryDashboard")) $("selUptdBoundaryDashboard").value = "";
   if($("searchInput")) $("searchInput").value = "";
   const box=$("searchSuggestions");
   if(box){ box.classList.remove("show"); box.innerHTML=""; }
@@ -8052,6 +8117,11 @@ $("selRuas")?.addEventListener("change", () => {
   clearTimeout(dashboardSearchTimer);
   refreshAll();
 });
+$("selUptdBoundaryDashboard")?.addEventListener("change", () => {
+  state.selectedDashboardRoadKey = null;
+  refreshAll();
+});
+initUptdBoundaryFilter();
 $("searchInput")?.addEventListener("input", handleDashboardSearchInput);
 $("searchInput")?.addEventListener("keydown", (e) => {
   if(e.key !== "Enter") return;
@@ -8103,6 +8173,7 @@ $("btnResetTable")?.addEventListener("click", () => {
   populateRuasTable();
   if($("selRuasTable")) $("selRuasTable").value = "";
   renderDedicatedTable();
+  refreshAll();
 });
 
 $("selKecAnalysis")?.addEventListener("change", () => {
@@ -8343,6 +8414,13 @@ $("currentDateBtn").textContent = "📅 " + new Intl.DateTimeFormat("id-ID", {
 #locationVerificationPanel [hidden]{display:none!important}
 @media(max-width:900px){.location-verification-panel{right:7px;top:74px;width:min(310px,calc(100% - 14px));max-height:calc(100% - 88px)}#viewPeta.active .location-verification-panel{right:7px;top:74px;max-height:calc(100% - 88px)}}
 @media(max-width:520px){.location-verification-panel{width:min(285px,calc(100% - 14px));font-size:11px}.lv-head{padding:8px}.lv-head strong{font-size:11px}#lvBody{padding:8px}.lv-tab{font-size:9px;padding:7px 3px}}
+
+/* UPTD Sapras boundary filter in Dashboard header filter row */
+#viewDashboard .filters-bar { grid-template-columns:repeat(4,minmax(0,1fr)) auto !important; }
+#filterUptdBoundaryDashboardCard .f-icon-box { flex-shrink:0; }
+.uptd-filter-status { margin:-3px 0 8px; padding:7px 10px; border:1px solid #fed7aa; border-radius:9px; background:#fff7ed; color:#9a3412; font-size:11px; line-height:1.4; }
+@media(max-width:1100px){ #viewDashboard .filters-bar{grid-template-columns:repeat(2,minmax(0,1fr))!important;} #viewDashboard .filters-bar .reset-btn{grid-column:1/-1!important;} }
+@media(max-width:640px){ #viewDashboard .filters-bar{grid-template-columns:1fr!important;} #viewDashboard .filters-bar .reset-btn{grid-column:auto!important;} }
 </style>
 <script id="location-verification-script">
 (function(){
